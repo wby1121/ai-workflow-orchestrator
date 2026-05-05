@@ -1,0 +1,11 @@
+{
+  "version": "2.0",
+  "pollIntervalMs": 15000,
+  "alertFile": "/Volumes/T7 Shield G/ai-workflow-orchestrator/AI Workflow Orchestrator/.guardian/latest-alert.json",
+  "notifyOn": [
+    "ci-failure",
+    "review-error",
+    "coverage-drop",
+    "test-failure"
+  ]
+}

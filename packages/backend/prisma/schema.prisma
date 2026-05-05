@@ -1,0 +1,1039 @@
+// ─────────────────────────────────────────────────────────────
+// CineFlow — Prisma Schema
+// 版本: v1.1 (Semi-structured + Hot/Cold)
+// 数据库: PostgreSQL 16+
+// 设计原则:
+//   - 强类型列用于查询、索引、外键
+//   - JSONB 列用于结构多变的数据
+//   - 大文件不进 PG（图片/视频存 S3/MinIO）
+//   - UUID 主键（分布式友好）
+// ─────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.1 租户与用户
+// ═════════════════════════════════════════════════════════════
+
+/// 组织（租户）表 — 支持多团队/企业版
+model Organization {
+  id        String   @id @default(uuid()) @map("id")
+  name      String   @map("name")
+  slug      String   @unique @map("slug")
+  plan      String   @default("free") @map("plan") // free | pro | enterprise
+
+  settings  Json     @default("{}") @map("settings") // 组织级设置
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  members OrganizationMember[]
+  projects Project[]
+  defaultUsers User[] @relation("DefaultOrganization")
+
+  @@map("organizations")
+}
+
+/// 组织成员
+model OrganizationMember {
+  organizationId String @map("organization_id")
+  userId         String @map("user_id")
+  role           String @default("member") @map("role") // owner | admin | member
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId])
+  @@map("organization_members")
+}
+
+/// 用户表
+model User {
+  id        String @id @default(uuid()) @map("id")
+  email     String @unique @map("email")
+  name      String @map("name")
+  avatarUrl String? @map("avatar_url")
+
+  defaultOrgId String? @map("default_org_id")
+  defaultOrg   Organization? @relation("DefaultOrganization", fields: [defaultOrgId], references: [id])
+
+  encryptedApiKeys Json  @default("{}") @map("encrypted_api_keys") // {"flux": "encrypted...", "runway": "encrypted..."}
+  preferences      Json  @default("{}") @map("preferences")       // {"default_model": "flux", "language": "zh"}
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  organizations       OrganizationMember[]
+  ownedProjects       Project[]            @relation("ProjectOwner")
+  projectMemberships  ProjectMember[]
+  createdWorkflowVersions WorkflowVersion[]
+  triggeredExecutions     WorkflowExecution[] @relation("ExecutionTriggeredBy")
+  createdPromptTemplates  PromptTemplate[]
+  createdPromptVersions   PromptVersion[]
+  createdRecipes          GenerationRecipe[]
+
+  @@map("users")
+}
+
+/// 项目表
+model Project {
+  id        String @id @default(uuid()) @map("id")
+  organizationId String @map("organization_id")
+  ownerId   String @map("owner_id")
+  name      String @map("name")
+  description String? @map("description")
+
+  consistencyProfileId String? @map("consistency_profile_id")
+  // consistencyProfile relation removed — linked by application code, not FK
+
+  status String @default("active") @map("status") // active | archived | deleted
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User          @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members      ProjectMember[]
+  workflows    Workflow[]
+  characters   Character[]
+  scenes       Scene[]
+  shots        Shot[]
+  assets       Asset[]
+  aiTasks      AiTask[]
+  promptTemplates PromptTemplate[]
+  recipes      GenerationRecipe[]
+
+  @@map("projects")
+}
+
+/// 项目成员
+model ProjectMember {
+  projectId String @map("project_id")
+  userId    String @map("user_id")
+  role      String @default("editor") @map("role") // owner | editor | viewer
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("project_members")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.2 工作流定义
+// ═════════════════════════════════════════════════════════════
+
+/// 工作流表
+model Workflow {
+  id             String @id @default(uuid()) @map("id")
+  projectId      String @map("project_id")
+  name           String @map("name")
+  description    String? @map("description")
+  currentVersion Int    @default(1) @map("current_version")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project        Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions       WorkflowVersion[]
+  nodes          WorkflowNode[]
+  edges          WorkflowEdge[]
+  executions     WorkflowExecution[]
+
+  @@map("workflows")
+}
+
+/// 工作流版本快照
+model WorkflowVersion {
+  id         String @id @default(uuid()) @map("id")
+  workflowId String @map("workflow_id")
+  version    Int    @map("version")
+  name       String? @map("name")           // "v3 - 加入角色一致性"
+  description String? @map("description")
+
+  // 完整快照
+  nodesSnapshot Json @map("nodes_snapshot") // WorkflowNode[]
+  edgesSnapshot Json @map("edges_snapshot") // WorkflowEdge[]
+
+  createdBy String? @map("created_by")
+  creator   User?   @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  workflow   Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  executions WorkflowExecution[]
+
+  @@unique([workflowId, version])
+  @@map("workflow_versions")
+}
+
+/// 工作流节点（当前版本的结构化存储）
+model WorkflowNode {
+  id         String @id @default(uuid()) @map("id")
+  workflowId String @map("workflow_id")
+
+  // 节点标识
+  nodeKey String @map("node_key") // 与前端 React Flow node.id 对应
+  type    String @map("type")     // script_input | image_gen | video_gen | consistency_config | character_gen | scene_gen
+  label   String @map("label")
+
+  // 画布位置
+  positionX Float @default(0) @map("position_x")
+  positionY Float @default(0) @map("position_y")
+
+  // 参数（JSONB — 不同节点类型参数结构不同）
+  params Json @default("{}") @map("params")
+
+  // 端口定义
+  inputPorts  Json @default("[]") @map("input_ports")  // Port[]
+  outputPorts Json @default("[]") @map("output_ports") // Port[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  workflow          Workflow         @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  sourceEdges       WorkflowEdge[]   @relation("EdgeSource")
+  targetEdges       WorkflowEdge[]   @relation("EdgeTarget")
+  nodeExecutions    NodeExecution[]
+  cacheEntries      NodeCache[]
+
+  @@unique([workflowId, nodeKey])
+  @@map("workflow_nodes")
+}
+
+/// 工作流连线
+model WorkflowEdge {
+  id            String @id @default(uuid()) @map("id")
+  workflowId    String @map("workflow_id")
+
+  sourceNodeId String @map("source_node_id")
+  sourcePortId String @map("source_port_id")
+  targetNodeId String @map("target_node_id")
+  targetPortId String @map("target_port_id")
+
+  label String? @map("label") // 连线元数据（可选）
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  workflow   Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  sourceNode WorkflowNode @relation("EdgeSource", fields: [sourceNodeId], references: [id], onDelete: Cascade)
+  targetNode WorkflowNode @relation("EdgeTarget", fields: [targetNodeId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, sourceNodeId, sourcePortId, targetNodeId, targetPortId])
+  @@map("workflow_edges")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.3 角色、场景、分镜
+// ═════════════════════════════════════════════════════════════
+
+/// 角色表
+model Character {
+  id         String @id @default(uuid()) @map("id")
+  projectId  String @map("project_id")
+
+  name        String @map("name")
+  description String @map("description") // 角色外貌/性格描述
+  importance  String @default("supporting") @map("importance") // protagonist | supporting | extra
+
+  // 锁定用的 Prompt 模板
+  basePrompt     String? @map("base_prompt")     // "30-year-old Asian male, round face, almond eyes..."
+  negativePrompt String? @map("negative_prompt")
+
+  // 风格引用
+  styleRef String? @map("style_ref") // "cinematic", "anime", "realistic"
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project        Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shotCharacters ShotCharacter[]
+  shotDialogues  ShotDialogue[]
+  assets         Asset[]          @relation("CharacterAssets")
+  referenceImages ReferenceImage[] @relation("CharacterReferenceImages")
+
+  @@map("characters")
+}
+
+/// 场景表
+model Scene {
+  id         String @id @default(uuid()) @map("id")
+  projectId  String @map("project_id")
+
+  name        String @map("name")
+  location    String? @map("location")     // "城市街道", "未来实验室"
+  timeOfDay   String? @map("time_of_day")  // "day" | "night" | "dusk" | "dawn"
+  description String @map("description")   // 场景描述
+
+  // 场景特征
+  colorPalette String[] @map("color_palette") // ["#2C3E50", "#E74C3C", "#F1C40F"]
+  styleRef     String?  @map("style_ref")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shots           Shot[]
+  assets          Asset[]          @relation("SceneAssets")
+  referenceImages ReferenceImage[] @relation("SceneReferenceImages")
+
+  @@map("scenes")
+}
+
+/// 分镜表
+model Shot {
+  id         String @id @default(uuid()) @map("id")
+  projectId  String @map("project_id")
+  sceneId    String? @map("scene_id")
+
+  index    Int    @map("index")       // 分镜序号
+  shotType String @default("medium") @map("shot_type")
+  // wide | medium | close-up | extreme-close-up | over-shoulder | aerial | tracking | static
+
+  cameraAngle    String? @map("camera_angle")    // 镜头角度描述
+  cameraMovement String  @default("static") @map("camera_movement")
+  // static | pan-left | pan-right | tilt-up | tilt-down | dolly-in | dolly-out
+
+  description String @map("description") // 该镜头的动作描述
+  duration    Float  @default(3.0) @map("duration") // 估算秒数
+
+  transition String @default("cut") @map("transition") // cut | fade | dissolve | wipe
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project        Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scene          Scene?           @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  shotCharacters ShotCharacter[]
+  shotDialogues  ShotDialogue[]
+  assets         Asset[]          @relation("ShotAssets")
+
+  @@unique([projectId, index])
+  @@map("shots")
+}
+
+/// 分镜-角色关联（多对多）
+model ShotCharacter {
+  shotId      String @map("shot_id")
+  characterId String @map("character_id")
+
+  emotion    String? @map("emotion")    // "neutral" | "angry" | "happy" | "sad"
+  actionNote String? @map("action_note") // "从左侧走入画面"
+
+  shot      Shot      @relation(fields: [shotId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([shotId, characterId])
+  @@map("shot_characters")
+}
+
+/// 分镜-对话
+model ShotDialogue {
+  id          String @id @default(uuid()) @map("id")
+  shotId      String @map("shot_id")
+  characterId String @map("character_id")
+
+  lineIndex Int    @map("line_index") // 对话序号
+  text      String @map("text")
+  emotion   String? @map("emotion")
+
+  shot      Shot      @relation(fields: [shotId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@unique([shotId, lineIndex])
+  @@map("shot_dialogues")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.4 资产 — 图片/视频/深度图统一存储
+// ═════════════════════════════════════════════════════════════
+
+/// 资产主表（所有生成/上传的文件）
+model Asset {
+  id        String @id @default(uuid()) @map("id")
+  projectId String @map("project_id")
+
+  // 资产类型
+  assetType String @map("asset_type") // image | video | depth_map | style_profile | script
+
+  // 存储信息
+  storageType String @default("s3") @map("storage_type") // s3 | local | url
+  bucket      String? @map("bucket")                      // S3 bucket 名
+  storageKey  String @map("storage_key")                  // S3 object key
+  // 格式: projects/{project_id}/workflows/{wf_id}/nodes/{node_id}/{asset_id}.{ext}
+
+  cdnUrl       String? @map("cdn_url")      // CDN 加速 URL（签名后）
+  originalUrl  String @map("original_url")  // 原始 URL
+
+  thumbnailKey  String? @map("thumbnail_key") // 缩略图 S3 key
+  thumbnailUrl  String? @map("thumbnail_url")
+
+  // 内容标识（用于缓存键和去重）
+  contentHash String @map("content_hash") // SHA-256
+
+  // 溯源信息
+  sourceType         String @map("source_type")  // generated | uploaded | derived
+  sourceNodeId       String? @map("source_node_id")     // 哪个节点生成的
+  sourceExecutionId  String? @map("source_execution_id") // 哪次执行生成的
+
+  // 生成参数完整快照（可复现）
+  generationParams Json? @map("generation_params") // {"prompt":"...", "seed":42, "model":"flux", ...}
+
+  // 关联的业务实体
+  characterId String? @map("character_id")
+  sceneId     String? @map("scene_id")
+  shotId      String? @map("shot_id")
+
+  character Character? @relation("CharacterAssets", fields: [characterId], references: [id], onDelete: SetNull)
+  scene     Scene?     @relation("SceneAssets", fields: [sceneId], references: [id], onDelete: SetNull)
+  shot      Shot?      @relation("ShotAssets", fields: [shotId], references: [id], onDelete: SetNull)
+
+  // 版本
+  version       Int     @default(1) @map("version")
+  parentAssetId String? @map("parent_asset_id") // 衍生自哪个资产
+
+  // 文件元数据
+  format      String @map("format")   // png | jpg | webp | mp4 | webm
+  width       Int?   @map("width")
+  height      Int?   @map("height")
+  duration    Float? @map("duration")    // 视频时长（秒）
+  fileSizeKb  Int?   @map("file_size_kb")
+
+  // 评分（冗余存储，方便查询；权威来源是 prompt_versions.score）
+  aestheticScore Float? @map("aesthetic_score")   // 0-10
+  faceSimilarity Float? @map("face_similarity")   // 0-1
+  overallScore   Float? @map("overall_score")     // 0-100
+
+  tags      String[] @default([]) @map("tags")
+  isDeleted Boolean  @default(false) @map("is_deleted")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  project                  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentAssetRelations     AssetRelation[]  @relation("ParentAsset")
+  childAssetRelations      AssetRelation[]  @relation("ChildAsset")
+  referenceImages          ReferenceImage[]
+
+  @@map("assets")
+}
+
+/// 资产血缘关系表（方向语义明确）
+model AssetRelation {
+  id            String @id @default(uuid()) @map("id")
+  parentAssetId String @map("parent_asset_id")
+  childAssetId  String @map("child_asset_id")
+
+  // 方向语义 — 明确区分「生成来源」和「参考来源」
+  relationType String @map("relation_type")
+  // generated_from | derived_from | upscaled_from | reference_of | depth_map_of
+  // ip_adapter_of | style_ref_of | composed_from
+
+  // 方向（冗余，但方便 UI 直接读取）
+  direction String @default("forward") @map("direction") // forward: parent → child
+
+  weight Float @default(1.0) @map("weight")
+
+  sourceNodeId      String? @map("source_node_id")
+  sourceExecutionId String? @map("source_execution_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  parentAsset Asset @relation("ParentAsset", fields: [parentAssetId], references: [id], onDelete: Cascade)
+  childAsset  Asset @relation("ChildAsset", fields: [childAssetId], references: [id], onDelete: Cascade)
+
+  @@unique([parentAssetId, childAssetId, relationType])
+  @@map("asset_relations")
+}
+
+/// 参考图专门索引表（带版本控制 — 保证历史可复现）
+model ReferenceImage {
+  id     String @id @default(uuid()) @map("id")
+  assetId String @map("asset_id")
+
+  // 参考类型
+  referenceType String @map("reference_type")
+  // character_face | character_full | scene_depth | scene_concept | style_ref | ip_adapter_ref
+
+  // 关联到哪个业务实体
+  characterId String? @map("character_id")
+  sceneId     String? @map("scene_id")
+
+  character Character? @relation("CharacterReferenceImages", fields: [characterId], references: [id], onDelete: Cascade)
+  scene     Scene?     @relation("SceneReferenceImages", fields: [sceneId], references: [id], onDelete: Cascade)
+
+  // IP-Adapter / ControlNet 权重
+  weight Float @default(0.8) @map("weight")
+
+  // 版本控制 — 保证历史可复现
+  version   Int     @default(1) @map("version")       // 同一个角色的参考图第几版
+  isActive  Boolean @default(true) @map("is_active")  // 当前有效版本
+  validFrom DateTime @default(now()) @map("valid_from") // 生效时间
+  validTo   DateTime? @map("valid_to")                  // 失效时间（被新版本替换时设置）
+
+  // 替换原因
+  replacedBy    String? @map("replaced_by")
+  replaceReason String? @map("replace_reason") // "新角色三视图生成，面容匹配度更高"
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  asset       Asset           @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  replacement ReferenceImage? @relation("ReferenceReplacement", fields: [replacedBy], references: [id])
+  replacedImages ReferenceImage[] @relation("ReferenceReplacement")
+
+  @@map("reference_images")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.5 工作流执行 — 运行时状态
+// ═════════════════════════════════════════════════════════════
+
+/// 工作流执行记录
+model WorkflowExecution {
+  id                String @id @default(uuid()) @map("id")
+  workflowId        String @map("workflow_id")
+  workflowVersionId String? @map("workflow_version_id")
+
+  // 状态机
+  status String @default("pending") @map("status")
+  // pending | running | paused | completed | failed | cancelled
+
+  // 触发信息
+  triggeredBy   String? @map("triggered_by")
+  triggerType   String @default("manual") @map("trigger_type") // manual | scheduled | api
+  triggerUser   User?   @relation("ExecutionTriggeredBy", fields: [triggeredBy], references: [id])
+
+  // 汇总
+  totalCost        Float @default(0) @map("total_cost")
+  totalDurationMs  Int   @default(0) @map("total_duration_ms")
+
+  // DAG 拓扑信息
+  totalLayers   Int?  @map("total_layers")                     // 拓扑排序的总层数
+  layersSnapshot Json? @map("layers_snapshot")                 // 拓扑层级快照
+
+  // 错误信息
+  errorMessage  String? @map("error_message")
+  failedNodeId  String? @map("failed_node_id")
+
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  workflow        Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowVersion WorkflowVersion?   @relation(fields: [workflowVersionId], references: [id])
+  nodeExecutions  NodeExecution[]
+  snapshots       ExecutionSnapshot[]
+
+  @@map("workflow_executions")
+}
+
+/// 节点执行记录（半结构化 — 高频字段单独列 + 长尾参数 JSONB）
+model NodeExecution {
+  id           String @id @default(uuid()) @map("id")
+  executionId  String @map("execution_id")
+
+  // 该执行对应的节点
+  nodeId   String @map("node_id")
+  nodeKey  String @map("node_key")
+  nodeType String @map("node_type")
+
+  // 状态
+  status  String @default("pending") @map("status")
+  attempt Int    @default(1) @map("attempt")
+
+  // 节点在 DAG 中的层级（用于拓扑并行执行）
+  layerIndex Int? @map("layer_index")
+
+  // 输入参数快照（执行时冻结，保证可复现）
+  inputParams            Json  @default("{}") @map("input_params")               // 节点创建时的原始参数
+  resolvedInputsSnapshot Json? @map("resolved_inputs_snapshot")                  // 解析上游依赖后的完整输入快照
+
+  // 高频查询字段 — 结构化列（快速过滤/排序/聚合）
+  modelId      String? @map("model_id")      // "flux-1.1-pro"
+  modelVersion String? @map("model_version") // "1.1"
+  prompt       String? @map("prompt")        // 渲染后的最终 prompt（全文搜索用）
+  seed         Int?    @map("seed")           // 常用过滤条件
+  cfgScale     Float?  @map("cfg_scale")     // 常用聚合统计
+  steps        Int?    @map("steps")          // 常用聚合统计
+  width        Int?    @map("width")          // 分辨率过滤
+  height       Int?    @map("height")
+
+  // 长尾参数字典
+  extraParams Json @default("{}") @map("extra_params")
+
+  // 关联
+  promptVersionId     String? @map("prompt_version_id")
+  consistencyProfileId String? @map("consistency_profile_id")
+
+  upstreamAssetRefs Json  @default("{}") @map("upstream_asset_refs") // {portId: assetId}
+
+  // 一致性配置快照
+  consistencyConfig Json? @map("consistency_config")
+
+  // 输出
+  outputAssets    String[] @default([]) @map("output_assets")
+  outputMetadata  Json?    @map("output_metadata")
+
+  // 缓存
+  cacheHit      Boolean @default(false) @map("cache_hit")
+  executionKey  String? @map("execution_key")
+
+  // 幂等键
+  idempotencyKey String @unique @map("idempotency_key")
+
+  // 时间
+  queuedAt    DateTime? @map("queued_at")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  durationMs  Int?      @map("duration_ms")
+
+  // 错误
+  errorMessage    String? @map("error_message")
+  errorRetryable  Boolean? @map("error_retryable")
+  degradationPath String? @map("degradation_path")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  execution              WorkflowExecution    @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  node                   WorkflowNode         @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  executionParams        NodeExecutionParams?
+  aiTasks                AiTask[]
+  promptVersions         PromptVersion[]
+
+  @@map("node_executions")
+}
+
+/// 长尾参数独立表（1:1，避免主表行过大 TOAST）
+model NodeExecutionParams {
+  nodeExecutionId String @id @map("node_execution_id")
+  params          Json   @default("{}") @map("params")
+  // 包含：所有不在 node_executions 结构化列中的参数
+  // 如：sampler, scheduler, ip_adapter_image_url, controlnet_depth_url,
+  //     negative_prompt, refiner_params, model_specific_extra...
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  nodeExecution NodeExecution @relation(fields: [nodeExecutionId], references: [id], onDelete: Cascade)
+
+  @@map("node_execution_params")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.6 AI 任务 — 冷热分层存储
+// ═════════════════════════════════════════════════════════════
+
+/// AI 生成任务表（热数据 — 实时查询用）
+model AiTask {
+  id               String @id @default(uuid()) @map("id")
+  nodeExecutionId  String @map("node_execution_id")
+  projectId        String @map("project_id")
+
+  taskType String @map("task_type") // image_gen | video_gen | llm_parse
+
+  // 模型信息（结构化列，高频过滤）
+  modelId      String @map("model_id")
+  modelVersion String @map("model_version")
+  provider     String @map("provider")
+
+  // 状态
+  status String @default("pending") @map("status")
+
+  // 请求摘要（高频过滤字段）
+  requestEndpoint String @map("request_endpoint")
+  requestMethod   String @default("POST") @map("request_method")
+
+  // 冷热分层：热数据存 DB，冷数据存 S3
+  requestSummary Json?   @map("request_summary")     // 请求摘要（小，用于快速展示）
+  requestBodyUrl String? @map("request_body_url")    // → S3 完整请求 JSON 文件
+
+  requestHeaders Json? @map("request_headers") // 脱敏后的 headers（小，可以留）
+
+  // 响应（同理）
+  responseStatus   Int?    @map("response_status")
+  responseSummary  Json?   @map("response_summary")  // 响应摘要（小）
+  responseBodyUrl  String? @map("response_body_url") // → S3 完整响应 JSON 文件
+
+  // 上游依赖快照
+  upstreamImageUrls  String[] @map("upstream_image_urls")
+  upstreamImageHashes String[] @map("upstream_image_hashes")
+
+  // 结果
+  resultAssetIds String[] @map("result_asset_ids")
+
+  // 成本（结构化）
+  costUsd     Float @default(0) @map("cost_usd")
+  durationMs  Int?  @map("duration_ms")
+
+  // 重试
+  attempt       Int  @default(1) @map("attempt")
+  retryStrategy Json? @map("retry_strategy")
+
+  // 降级
+  isFallback       Boolean @default(false) @map("is_fallback")
+  primaryModelId   String? @map("primary_model_id")
+  fallbackReason   String? @map("fallback_reason")
+
+  // 冷热标记
+  storageTier String   @default("hot") @map("storage_tier") // hot | warm | cold
+  hotUntil    DateTime? @map("hot_until")                    // 热数据保留截止时间（默认 30 天）
+
+  createdAt   DateTime? @map("created_at")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+
+  // Relations
+  nodeExecution NodeExecution @relation(fields: [nodeExecutionId], references: [id], onDelete: Cascade)
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  retries       AiTaskRetry[]
+
+  @@map("ai_tasks")
+}
+
+/// AI 任务重试日志（同理冷热分层）
+model AiTaskRetry {
+  id       String @id @default(uuid()) @map("id")
+  aiTaskId String @map("ai_task_id")
+  attempt  Int    @map("attempt")
+
+  // 摘要（热）
+  requestSummary  Json? @map("request_summary")
+  responseSummary Json? @map("response_summary")
+
+  // 完整数据（冷）
+  requestBodyUrl  String? @map("request_body_url")  // → S3
+  responseBodyUrl String? @map("response_body_url") // → S3
+
+  score       Json? @map("score")
+  costUsd     Float @default(0) @map("cost_usd")
+  durationMs  Int?  @map("duration_ms")
+  errorMessage String? @map("error_message")
+
+  isBest    Boolean @default(false) @map("is_best")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  aiTask AiTask @relation(fields: [aiTaskId], references: [id], onDelete: Cascade)
+
+  @@map("ai_task_retries")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.7 Prompt 管理
+// ═════════════════════════════════════════════════════════════
+
+/// Prompt 模板表
+model PromptTemplate {
+  id        String @id @default(uuid()) @map("id")
+  projectId String? @map("project_id") // NULL = 全局模板
+
+  name     String @map("name")
+  category String @default("general") @map("category")
+  // character | scene | style | general
+
+  // 模板内容
+  template          String @map("template")
+  negativeTemplate  String? @map("negative_template")
+
+  // 变量定义（JSONB — 不同模板变量不同）
+  variables Json @default("[]") @map("variables")
+  // [{"name":"character", "type":"text", "label":"角色描述", ...}]
+
+  tags       String[] @default([]) @map("tags")
+  usageCount Int      @default(0) @map("usage_count")
+
+  createdBy String? @map("created_by")
+  creator   User?   @relation(fields: [createdBy], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project        Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  promptVersions PromptVersion[]
+
+  @@map("prompt_templates")
+}
+
+/// Prompt 版本表（每次生成自动创建）
+model PromptVersion {
+  id               String @id @default(uuid()) @map("id")
+  nodeExecutionId  String @map("node_execution_id")
+
+  version Int    @map("version") // 该节点下的版本号，自增
+  prompt  String @map("prompt")  // 渲染后的最终 prompt
+
+  // 模板追溯
+  templateId      String? @map("template_id")
+  templateVersion Int?    @map("template_version")
+  variableValues  Json    @default("{}") @map("variable_values") // {"character":"30岁亚洲男性...", ...}
+
+  // 完整的参数快照
+  params Json @default("{}") @map("params")
+  // {"model":"flux-1.1-pro", "seed":42, "steps":28, "cfg_scale":7.5, ...}
+
+  // 结果
+  resultAssetIds String[] @map("result_asset_ids")
+
+  // 评分
+  score Json? @map("score")
+  // {"aesthetic_score":7.8, "face_similarity":0.91, "style_match":0.82, "overall_score":78}
+
+  // 用户备注
+  note String? @map("note") // "v3 把 cfg 调到 7.5 效果好"
+
+  createdBy String? @map("created_by")
+  creator   User?   @relation(fields: [createdBy], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  nodeExecution NodeExecution   @relation(fields: [nodeExecutionId], references: [id], onDelete: Cascade)
+  template      PromptTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@unique([nodeExecutionId, version])
+  @@map("prompt_versions")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.8 节点缓存
+// ═════════════════════════════════════════════════════════════
+
+/// 节点缓存表（DAG 执行层的核心优化）
+model NodeCache {
+  // 复合缓存键（不是简单 hash — 包含模型版本等）
+  executionKey String @id @map("execution_key") // sha256(nodeVersion + inputHash + model + modelVersion + paramsHash + refImageHash)
+
+  nodeId     String @map("node_id")
+  nodeType   String @map("node_type")
+  nodeVersion String @map("node_version") // 节点代码版本（代码升级 → 缓存失效）
+
+  // 键的组成部分（冗余，方便调试和选择性清除）
+  inputHash            String @map("input_hash")     // prompt + params
+  modelId              String @map("model_id")       // "flux-1.1-pro"
+  modelVersion         String @map("model_version")  // "1.1"
+  paramsHash           String @map("params_hash")
+  referenceImageHash   String? @map("reference_image_hash")
+
+  // 缓存内容
+  outputAssets    String[] @map("output_assets") // 生成的资产 ID
+  outputMetadata  Json     @default("{}") @map("output_metadata")
+
+  // 评分
+  score Json? @map("score")
+
+  // 关联的快照
+  aiTaskSnapshotId String? @map("ai_task_snapshot_id")
+
+  // 元数据
+  costUsd          Float @default(0) @map("cost_usd")
+  generationTimeMs Int?  @map("generation_time_ms")
+
+  ttlSeconds Int      @default(604800) @map("ttl_seconds") // 7 天
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  node WorkflowNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@map("node_cache")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.9 一致性配置与模型管理
+// ═════════════════════════════════════════════════════════════
+
+/// 一致性配置
+model ConsistencyProfile {
+  id        String @id @default(uuid()) @map("id")
+  projectId String? @map("project_id")
+  name      String @map("name")
+
+  // 三维度配置（JSONB — 灵活扩展）
+  characterLock Json @default("{}") @map("character_lock")
+  // {"enabled":true, "ipAdapterWeight":0.8, "referenceImageId":"uuid", "faceSimilarityThreshold":0.7}
+
+  sceneLock Json @default("{}") @map("scene_lock")
+  // {"enabled":true, "controlNetWeight":0.7, "depthImageId":"uuid"}
+
+  styleLock Json @default("{}") @map("style_lock")
+  // {"enabled":true, "styleTemplateId":"uuid", "negativePromptTemplate":"..."}
+
+  seedStrategy String @default("random") @map("seed_strategy") // fixed | incremental | random
+  baseSeed     Int?   @map("base_seed")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  scoreThresholds ScoreThreshold[]
+
+  @@map("consistency_profiles")
+}
+
+/// 模型注册表（可扩展性核心）
+model ModelProvider {
+  id          String @id @default(uuid()) @map("id")
+  name        String @unique @map("name")  // "black-forest-labs"
+  displayName String? @map("display_name")
+  apiBaseUrl  String? @map("api_base_url")
+  websiteUrl  String? @map("website_url")
+
+  isActive  Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  modelConfigs ModelConfig[]
+
+  @@map("model_providers")
+}
+
+/// 模型配置
+model ModelConfig {
+  id         String @id @default(uuid()) @map("id")
+  providerId String @map("provider_id")
+
+  modelId      String @map("model_id")      // "flux-1.1-pro"
+  modelVersion String @map("model_version") // "1.1"
+  displayName  String @map("display_name")  // "Flux 1.1 Pro"
+
+  modelType String @map("model_type") // image | video | llm
+
+  // 能力声明（JSONB — 前端据此动态展示 UI）
+  capabilities Json @default("{}") @map("capabilities")
+  // {"supports_reference_image": true, "max_resolution": {"width": 1440, "height": 1440}, ...}
+
+  // 定价
+  costPerImage  Float? @map("cost_per_image")
+  costPerSecond Float? @map("cost_per_second") // 视频
+
+  isActive Boolean @default(true) @map("is_active")
+  priority Int     @default(0) @map("priority") // 模型优先级（排序用）
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  provider ModelProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, modelVersion])
+  @@map("model_configs")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.10 评分阈值配置
+// ═════════════════════════════════════════════════════════════
+
+/// 评分阈值配置表
+model ScoreThreshold {
+  id        String @id @default(uuid()) @map("id")
+  profileId String? @map("profile_id") // NULL = 全局默认阈值
+  name      String @map("name")
+
+  // 各维度阈值（JSONB）
+  thresholds Json @default("{}") @map("thresholds")
+  // {"faceSimilarity": {"min": 0.7, "action": "retry_with_higher_weight"}, ...}
+
+  overallMinScore  Float   @default(60) @map("overall_min_score")
+  rejectIfBelow    Boolean @default(false) @map("reject_if_below")
+  keepBestOfAttempts Boolean @default(true) @map("keep_best_of_attempts")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  profile ConsistencyProfile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("score_thresholds")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.11 Feature Store — AI 参数资产化
+// ═════════════════════════════════════════════════════════════
+
+/// GenerationRecipe — 推荐的参数组合，来自高频使用的成功案例
+model GenerationRecipe {
+  id        String @id @default(uuid()) @map("id")
+  projectId String? @map("project_id") // NULL = 全局共享
+  name      String @map("name")        // "高质感电影人像（Flux）"
+
+  recipeType String @map("recipe_type") // character | scene | shot | style
+
+  // 参数组合
+  modelId String @map("model_id")
+  params  Json   @default("{}") @map("params")
+  // {"prompt_template":"...", "cfg_scale":7.5, "steps":28, "seed_strategy":"random", ...}
+
+  // 聚合评分
+  avgScore       Float? @map("avg_score")      // 历史平均分数
+  successRate    Float? @map("success_rate")   // 成功率（score >= 阈值的比例）
+  usageCount     Int    @default(0) @map("usage_count")     // 被使用次数
+  generationCount Int   @default(0) @map("generation_count") // 生成次数（含历史）
+
+  // 来源
+  sourceType              String    @default("manual") @map("source_type") // manual | auto_generated | community
+  sourcePromptVersionIds  String[]  @map("source_prompt_version_ids")
+
+  tags     String[] @default([]) @map("tags")
+  isPublic Boolean  @default(false) @map("is_public")
+
+  createdBy String? @map("created_by")
+  creator   User?   @relation(fields: [createdBy], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("generation_recipes")
+}
+
+// ═════════════════════════════════════════════════════════════
+// 2.12 执行图快照 — UI 回放与 Debug
+// ═════════════════════════════════════════════════════════════
+
+/// 执行图快照（用于 UI 回放和 debug）
+model ExecutionSnapshot {
+  id                   String @id @default(uuid()) @map("id")
+  workflowExecutionId  String @map("workflow_execution_id")
+
+  // 完整执行图（所有节点 + 连线 + 状态 + 结果）
+  fullGraph Json @map("full_graph")
+  // {"nodes": [...], "edges": [...], "layers": [...]}
+
+  // 快照时机
+  snapshotType String   @map("snapshot_type") // initial | in_progress | completed | failed
+  snapshotAt   DateTime @map("snapshot_at")
+
+  // 执行统计
+  totalCost       Float? @map("total_cost")
+  totalDurationMs Int?   @map("total_duration_ms")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  workflowExecution WorkflowExecution @relation(fields: [workflowExecutionId], references: [id], onDelete: Cascade)
+
+  @@map("execution_snapshots")
+}

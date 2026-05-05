@@ -1,0 +1,22 @@
+{
+  "name": "cineflow",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "dev:backend": "pnpm --filter @cineflow/backend dev",
+    "dev:frontend": "pnpm --filter @cineflow/frontend dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "db:migrate": "pnpm --filter @cineflow/backend db:migrate",
+    "db:seed": "pnpm --filter @cineflow/backend db:seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1"
+  }
+}

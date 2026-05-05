@@ -1,0 +1,24 @@
+{
+  "ignore": ["node_modules", ".git", "dist", "build", ".next", ".guardian", "coverage", ".venv", "venv", "__pycache__", "*.min.js", "*.bundle.js"],
+  "ci": {
+    "stages": ["review", "unit", "coverage", "e2e"],
+    "coverageThreshold": 80,
+    "maxErrors": 0
+  },
+  "coverage": {
+    "thresholds": { "branches": 70, "functions": 80, "lines": 80, "statements": 80 },
+    "exclude": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"]
+  },
+  "e2e": {
+    "browser": "chromium",
+    "timeout": 30000,
+    "retries": 1
+  },
+  "hooks": {
+    "pre-commit": ["review"],
+    "pre-push": ["ci"]
+  },
+  "notify": {
+    "agent": true
+  }
+}

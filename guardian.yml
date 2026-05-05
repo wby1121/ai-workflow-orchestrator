@@ -1,0 +1,11 @@
+version: "1"
+checks:
+  - name: tsc-backend
+    run: pnpm --filter @cineflow/backend tsc --noEmit
+  - name: tsc-frontend
+    run: pnpm --filter @cineflow/frontend tsc --noEmit
+  - name: e2e-workflow
+    run: npx playwright test tests/e2e/workflow-crud.spec.ts
+test:
+  runner: playwright
+  timeout: 30000

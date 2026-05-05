@@ -1,0 +1,9 @@
+{
+  "type": "guardian-review",
+  "timestamp": "2026-05-04T07:23:07.194Z",
+  "passed": false,
+  "files": [],
+  "errors": 2,
+  "warnings": 0,
+  "summary": "审查完成: 1 文件, 2 错误, 0 警告"
+}
