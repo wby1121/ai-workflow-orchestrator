@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Home } from "lucide-react";
 import { Fragment } from "react";
+import { LanguageSwitcher } from "./language-switcher";
 
 function buildBreadcrumbs(pathname: string) {
   const segments = pathname.split("/").filter(Boolean);
@@ -57,8 +58,11 @@ export default function Topbar({ children }: TopbarProps) {
         ))}
       </nav>
 
-      {/* Optional right-side actions */}
-      <div className="flex items-center gap-3">{children}</div>
+      {/* Language switcher + optional right-side actions */}
+      <div className="flex items-center gap-3">
+        <LanguageSwitcher />
+        {children}
+      </div>
     </header>
   );
 }

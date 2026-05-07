@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { WorkflowNodeType } from "../../types/nodes";
 import { useWorkflowStore } from "../../store/workflow-store";
 import { useUIStore } from "../../store/ui-store";
@@ -18,24 +19,25 @@ function ImageGenFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Prompt"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the image you want to generate..."
+        placeholder={t("editor.properties.prompt")}
       />
 
       <PromptEditor
-        label="Negative Prompt"
+        label={t("editor.properties.negativePrompt")}
         value={(params.negativePrompt as string) ?? ""}
         onChange={(val) => onChange("negativePrompt", val)}
-        placeholder="Things to avoid in the image..."
+        placeholder={t("editor.properties.negativePrompt")}
       />
 
       <ModelSelector
-        label="Model"
+        label={t("editor.properties.model")}
         value={(params.model as string) ?? "stable-diffusion-xl"}
         onChange={(val) => onChange("model", val)}
         allowedTypes={["image_gen"]}
@@ -43,7 +45,7 @@ function ImageGenFields({
 
       <div className="grid grid-cols-2 gap-3">
         <RangeField
-          label="Steps"
+          label={t("editor.properties.steps")}
           value={(params.steps as number) ?? 30}
           min={10}
           max={100}
@@ -51,7 +53,7 @@ function ImageGenFields({
           onChange={(val) => onChange("steps", val)}
         />
         <RangeField
-          label="Guidance Scale"
+          label={t("editor.properties.guidanceScale")}
           value={(params.guidanceScale as number) ?? 7.5}
           min={1}
           max={20}
@@ -62,7 +64,7 @@ function ImageGenFields({
 
       <div className="grid grid-cols-2 gap-3">
         <NumberField
-          label="Width"
+          label={t("editor.properties.width")}
           value={(params.width as number) ?? 1024}
           min={256}
           max={2048}
@@ -70,7 +72,7 @@ function ImageGenFields({
           onChange={(val) => onChange("width", val)}
         />
         <NumberField
-          label="Height"
+          label={t("editor.properties.height")}
           value={(params.height as number) ?? 1024}
           min={256}
           max={2048}
@@ -80,13 +82,13 @@ function ImageGenFields({
       </div>
 
       <NumberField
-        label="Seed"
+        label={t("editor.properties.seed")}
         value={(params.seed as number) ?? -1}
         min={-1}
         max={999999999}
         step={1}
         onChange={(val) => onChange("seed", val)}
-        hint="-1 for random"
+        hint={t("editor.properties.hintRandom")}
       />
 
       <IPAdapterField
@@ -106,24 +108,25 @@ function VideoGenFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Prompt"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the video you want to generate..."
+        placeholder={t("editor.properties.prompt")}
       />
 
       <ModelSelector
-        label="Model"
+        label={t("editor.properties.model")}
         value={(params.model as string) ?? "stable-video-diffusion"}
         onChange={(val) => onChange("model", val)}
         allowedTypes={["video_gen"]}
       />
 
       <RangeField
-        label="Duration (frames)"
+        label={t("editor.properties.duration")}
         value={(params.framesPerClip as number) ?? 25}
         min={8}
         max={120}
@@ -132,7 +135,7 @@ function VideoGenFields({
       />
 
       <RangeField
-        label="Motion"
+        label={t("editor.properties.motion")}
         value={(params.motionStrength as number) ?? 0.5}
         min={0}
         max={1.0}
@@ -142,7 +145,7 @@ function VideoGenFields({
 
       <div className="grid grid-cols-2 gap-3">
         <RangeField
-          label="FPS"
+          label={t("editor.properties.fps")}
           value={(params.fps as number) ?? 24}
           min={8}
           max={60}
@@ -150,7 +153,7 @@ function VideoGenFields({
           onChange={(val) => onChange("fps", val)}
         />
         <RangeField
-          label="Steps"
+          label={t("editor.properties.steps")}
           value={(params.steps as number) ?? 30}
           min={10}
           max={100}
@@ -161,7 +164,7 @@ function VideoGenFields({
 
       <div className="grid grid-cols-2 gap-3">
         <NumberField
-          label="Width"
+          label={t("editor.properties.width")}
           value={(params.width as number) ?? 1024}
           min={256}
           max={2048}
@@ -169,7 +172,7 @@ function VideoGenFields({
           onChange={(val) => onChange("width", val)}
         />
         <NumberField
-          label="Height"
+          label={t("editor.properties.height")}
           value={(params.height as number) ?? 576}
           min={256}
           max={2048}
@@ -179,13 +182,13 @@ function VideoGenFields({
       </div>
 
       <NumberField
-        label="Seed"
+        label={t("editor.properties.seed")}
         value={(params.seed as number) ?? -1}
         min={-1}
         max={999999999}
         step={1}
         onChange={(val) => onChange("seed", val)}
-        hint="-1 for random"
+        hint={t("editor.properties.hintRandom")}
       />
     </div>
   );
@@ -200,6 +203,7 @@ function ScriptFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   const shots = Array.isArray(params.shots) ? params.shots as Array<{ name: string; description: string }> : [];
 
   const addShot = useCallback(() => {
@@ -228,21 +232,21 @@ function ScriptFields({
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Script Prompt"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the screenplay you want to generate..."
+        placeholder={t("editor.properties.prompt")}
       />
 
       <ModelSelector
-        label="Model"
+        label={t("editor.properties.model")}
         value={(params.model as string) ?? "gpt-4o"}
         onChange={(val) => onChange("model", val)}
         allowedTypes={["text"]}
       />
 
       <RangeField
-        label="Temperature"
+        label={t("editor.properties.temperature")}
         value={(params.temperature as number) ?? 0.7}
         min={0}
         max={2.0}
@@ -251,7 +255,7 @@ function ScriptFields({
       />
 
       <NumberField
-        label="Max Tokens"
+        label={t("editor.properties.maxTokens")}
         value={(params.maxTokens as number) ?? 4096}
         min={256}
         max={16384}
@@ -262,18 +266,18 @@ function ScriptFields({
       {/* Shots List Editor */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-neutral-400">Shots</span>
+          <span className="text-xs font-medium text-neutral-400">{t("editor.properties.shots")}</span>
           <button
             type="button"
             onClick={addShot}
             className="rounded px-2 py-0.5 text-xs font-medium text-indigo-400 transition-colors hover:bg-indigo-500/10"
           >
-            + Add Shot
+            + {t("editor.properties.addShot")}
           </button>
         </div>
         {shots.length === 0 && (
           <p className="text-xs text-neutral-500 italic">
-            No shots defined yet. Add shots to structure your script.
+            {t("editor.properties.noShots")}
           </p>
         )}
         <div className="max-h-60 space-y-2 overflow-y-auto">
@@ -288,13 +292,13 @@ function ScriptFields({
                   value={shot.name}
                   onChange={(e) => updateShot(index, "name", e.target.value)}
                   className="w-full bg-transparent text-xs font-medium text-neutral-200 outline-none placeholder:text-neutral-500"
-                  placeholder="Shot name"
+                  placeholder={t("editor.properties.shotName")}
                 />
                 <button
                   type="button"
                   onClick={() => removeShot(index)}
                   className="ml-1 shrink-0 rounded p-0.5 text-neutral-500 transition-colors hover:bg-neutral-700 hover:text-red-400"
-                  aria-label={`Remove ${shot.name}`}
+                  aria-label={t("common.delete")}
                 >
                   <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -306,7 +310,7 @@ function ScriptFields({
                 onChange={(e) => updateShot(index, "description", e.target.value)}
                 className="w-full resize-none rounded bg-neutral-900 p-1.5 text-xs text-neutral-300 outline-none placeholder:text-neutral-600"
                 rows={2}
-                placeholder="Describe what happens in this shot..."
+                placeholder={t("editor.properties.shotDesc")}
               />
             </div>
           ))}
@@ -325,22 +329,23 @@ function SceneFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Scene Description"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the scene breakdown..."
+        placeholder={t("editor.properties.prompt")}
       />
       <ModelSelector
-        label="Model"
+        label={t("editor.properties.model")}
         value={(params.model as string) ?? "gpt-4o"}
         onChange={(val) => onChange("model", val)}
         allowedTypes={["text"]}
       />
       <RangeField
-        label="Temperature"
+        label={t("editor.properties.temperature")}
         value={(params.temperature as number) ?? 0.3}
         min={0}
         max={2.0}
@@ -358,17 +363,18 @@ function StoryboardFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Storyboard Prompt"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the visual style and framing..."
+        placeholder={t("editor.properties.prompt")}
       />
       <div className="grid grid-cols-2 gap-3">
         <NumberField
-          label="Width"
+          label={t("editor.properties.width")}
           value={(params.width as number) ?? 1024}
           min={256}
           max={2048}
@@ -376,7 +382,7 @@ function StoryboardFields({
           onChange={(val) => onChange("width", val)}
         />
         <NumberField
-          label="Height"
+          label={t("editor.properties.height")}
           value={(params.height as number) ?? 768}
           min={256}
           max={2048}
@@ -385,7 +391,7 @@ function StoryboardFields({
         />
       </div>
       <NumberField
-        label="Frames per Scene"
+        label={t("editor.properties.steps")}
         value={(params.framesPerScene as number) ?? 3}
         min={1}
         max={20}
@@ -403,22 +409,23 @@ function CharacterFields({
   params: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <PromptEditor
-        label="Character Description"
+        label={t("editor.properties.prompt")}
         value={(params.prompt as string) ?? ""}
         onChange={(val) => onChange("prompt", val)}
-        placeholder="Describe the character's appearance, personality, and role..."
+        placeholder={t("editor.properties.prompt")}
       />
       <ModelSelector
-        label="Model"
+        label={t("editor.properties.model")}
         value={(params.model as string) ?? "gpt-4o"}
         onChange={(val) => onChange("model", val)}
         allowedTypes={["text"]}
       />
       <RangeField
-        label="Temperature"
+        label={t("editor.properties.temperature")}
         value={(params.temperature as number) ?? 0.5}
         min={0}
         max={2.0}
@@ -508,13 +515,14 @@ function IPAdapterField({
   weight: number;
   onChange: (val: number) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-2 rounded-lg border border-neutral-700 bg-neutral-800/30 p-3">
       <div className="flex items-center gap-2">
         <span className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-400">
           IP-Adapter
         </span>
-        <span className="text-xs text-neutral-400">Weight</span>
+        <span className="text-xs text-neutral-400">{t("editor.properties.weight")}</span>
       </div>
       <input
         type="range"
@@ -553,14 +561,26 @@ const NODE_TYPE_PANELS: Record<
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function PropertiesPanel() {
+interface PropertiesPanelProps {
+  className?: string;
+}
+
+export function PropertiesPanel({ className }: PropertiesPanelProps) {
   const selectedNode = useWorkflowStore((s) => {
     if (!s.selectedNodeId) return null;
     return s.nodesMap[s.selectedNodeId] ?? null;
   });
 
+  const selectedNodeId = useWorkflowStore((s) => s.selectedNodeId);
   const updateNodeParams = useWorkflowStore((s) => s.updateNodeParams);
-  const closeRightPanel = useUIStore((s) => s.closeRightPanel);
+  const setSelectedNode = useWorkflowStore((s) => s.setSelectedNode);
+  const setActiveRightPanel = useUIStore((s) => s.setActiveRightPanel);
+
+  // Close handler: deselects the node and closes the panel
+  const handleClose = useCallback(() => {
+    setSelectedNode(null);
+    setActiveRightPanel(null);
+  }, [setSelectedNode, setActiveRightPanel]);
 
   const nodeData = selectedNode?.data;
 
@@ -574,10 +594,13 @@ export function PropertiesPanel() {
 
   const PanelComponent = nodeData ? NODE_TYPE_PANELS[nodeData.type] : null;
 
+  // Don't render anything when no node is selected
+  if (!selectedNodeId) return null;
+
   if (!selectedNode || !nodeData) {
     return (
-      <div className="flex h-full flex-col">
-        <PanelHeader title="Properties" onClose={closeRightPanel} />
+      <div className={cn("flex h-full flex-col", className)}>
+        <PanelHeader title="Properties" onClose={handleClose} />
         <div className="flex flex-1 items-center justify-center p-6">
           <p className="text-center text-xs text-neutral-500">
             Select a node to edit its properties
@@ -588,11 +611,11 @@ export function PropertiesPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={cn("flex h-full flex-col", className)}>
       <PanelHeader
         title={nodeData.label || nodeData.type}
         subtitle={nodeData.type}
-        onClose={closeRightPanel}
+        onClose={handleClose}
       />
 
       <div className="flex-1 overflow-y-auto p-4">
@@ -638,6 +661,7 @@ function PanelHeader({
   subtitle?: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between border-b border-neutral-800 p-4">
       <div className="min-w-0 flex-1">
@@ -652,7 +676,7 @@ function PanelHeader({
         type="button"
         onClick={onClose}
         className="ml-2 rounded-lg p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
-        aria-label="Close panel"
+        aria-label={t("common.close")}
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

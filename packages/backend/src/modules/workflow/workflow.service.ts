@@ -1,10 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateWorkflowDto } from './dto/create-workflow.dto';
 import { UpdateWorkflowDto } from './dto/update-workflow.dto';
 
 @Injectable()
 export class WorkflowService {
+  private readonly logger = new Logger(WorkflowService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll() {
@@ -127,8 +129,7 @@ export class WorkflowService {
     }
 
     const { nodes, edges, ...workflowData } = dto;
-    console.log('[WorkflowService.update] nodes:', JSON.stringify(nodes?.map(n => ({ key: n.nodeKey, type: n.type }))));
-    console.log('[WorkflowService.update] edges:', JSON.stringify(edges?.map(e => ({ src: e.sourceNodeKey, tgt: e.targetNodeKey }))));
+    this.logger.debug(`Nodes: ${nodes?.length ?? 0} items, Edges: ${edges?.length ?? 0} items`);
 
     return this.prisma.$transaction(async (tx) => {
       try {
@@ -145,35 +146,84 @@ export class WorkflowService {
 
       // Replace nodes if provided
       if (nodes) {
-        // Delete cache entries + existing nodes (cascade will handle edges)
-        await tx.nodeCache.deleteMany({ where: { node: { workflowId: id } } });
-        await tx.workflowNode.deleteMany({ where: { workflowId: id } });
+        // Get existing node keys for diff-based update
+        const existingNodes = await tx.workflowNode.findMany({
+          where: { workflowId: id },
+          select: { id: true, nodeKey: true },
+        });
+        const existingNodeKeys = new Map(existingNodes.map((n) => [n.nodeKey, n.id]));
 
-        // Filter out nodes without nodeKey
         const validNodes = nodes.filter((n: any) => n.nodeKey);
+        const incomingKeys = new Set(validNodes.map((n: any) => n.nodeKey));
 
-        // Create new nodes
+        // Delete nodes that are no longer in the incoming DAG (keep history intact)
+        const keysToRemove = existingNodes
+          .filter((n) => !incomingKeys.has(n.nodeKey))
+          .map((n) => n.nodeKey);
+        if (keysToRemove.length > 0) {
+          const nodesToRemove = existingNodes
+            .filter((n) => keysToRemove.includes(n.nodeKey))
+            .map((n) => n.id);
+          // Delete cache entries for removed nodes
+          await tx.nodeCache.deleteMany({ where: { nodeId: { in: nodesToRemove } } });
+          // Delete the nodes (cascade handles edges)
+          await tx.workflowNode.deleteMany({ where: { id: { in: nodesToRemove } } });
+        }
+
+        // Upsert remaining nodes (create new, update existing)
         const createdNodes: Array<{ id: string; nodeKey: string }> = [];
         for (const node of validNodes) {
-          const createdNode = await tx.workflowNode.create({
-            data: {
-              workflowId: id,
-              nodeKey: node.nodeKey,
-              type: node.type || 'image_gen',
-              label: node.label || 'Node',
-              positionX: node.positionX ?? 0,
-              positionY: node.positionY ?? 0,
-              params: (node.params ?? {}) as any,
-              inputPorts: (node.inputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
-              outputPorts: (node.outputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
-            },
-          });
-          createdNodes.push({ id: createdNode.id, nodeKey: createdNode.nodeKey });
+          const existingId = existingNodeKeys.get(node.nodeKey);
+          if (existingId) {
+            // Update existing node — preserves execution history
+            await tx.workflowNode.update({
+              where: { id: existingId },
+              data: {
+                type: node.type || 'image_gen',
+                label: node.label || 'Node',
+                positionX: node.positionX ?? 0,
+                positionY: node.positionY ?? 0,
+                params: (node.params ?? {}) as any,
+                inputPorts: (node.inputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
+                outputPorts: (node.outputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
+              },
+            });
+            createdNodes.push({ id: existingId, nodeKey: node.nodeKey });
+          } else {
+            // Create new node
+            const createdNode = await tx.workflowNode.create({
+              data: {
+                workflowId: id,
+                nodeKey: node.nodeKey,
+                type: node.type || 'image_gen',
+                label: node.label || 'Node',
+                positionX: node.positionX ?? 0,
+                positionY: node.positionY ?? 0,
+                params: (node.params ?? {}) as any,
+                inputPorts: (node.inputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
+                outputPorts: (node.outputPorts ?? []) as Array<{ id: string; label: string; type: string }>,
+              },
+            });
+            createdNodes.push({ id: createdNode.id, nodeKey: createdNode.nodeKey });
+          }
         }
 
         // Re-create edges if also provided, or if edges is explicitly empty array
         if (edges !== undefined) {
           const nodeKeyToId = new Map(createdNodes.map((n) => [n.nodeKey, n.id]));
+
+          // Delete edges where source or target node no longer exists
+          const allExistingEdges = await tx.workflowEdge.findMany({
+            where: { workflowId: id },
+            select: { sourceNodeId: true, targetNodeId: true, id: true },
+          });
+          const validNodeIds = new Set(createdNodes.map((n) => n.id));
+          const staleEdgeIds = allExistingEdges
+            .filter((e) => !validNodeIds.has(e.sourceNodeId) || !validNodeIds.has(e.targetNodeId))
+            .map((e) => e.id);
+          if (staleEdgeIds.length > 0) {
+            await tx.workflowEdge.deleteMany({ where: { id: { in: staleEdgeIds } } });
+          }
 
           for (const edge of edges) {
             // Skip edges with missing nodeKeys (defensive)

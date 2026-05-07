@@ -336,19 +336,37 @@ export class WorkflowOrchestratorService {
           (resolvedInputs.model as string) ??
           'default') as string;
 
-        // Enqueue to BullMQ instead of calling nodeExecutor.execute() directly
-        if (this.aiTaskQueue) await this.aiTaskQueue.addJob({
-          nodeExecutionId: nodeExecution.id,
-          executionId,
-          nodeKey: nodeExecution.nodeKey,
-          nodeType: nodeExecution.nodeType,
-          resolvedInputs,
-          modelId,
-        });
-
-        this.logger.debug(
-          `Dispatched node ${nodeExecution.nodeKey} to BullMQ queue [${nodeExecution.id}]`,
-        );
+        if (this.aiTaskQueue) {
+          // Enqueue to BullMQ (async execution via Redis-backed queue)
+          await this.aiTaskQueue.addJob({
+            nodeExecutionId: nodeExecution.id,
+            executionId,
+            nodeKey: nodeExecution.nodeKey,
+            nodeType: nodeExecution.nodeType,
+            resolvedInputs,
+            modelId,
+          });
+          this.logger.debug(
+            `Dispatched node ${nodeExecution.nodeKey} to BullMQ queue [${nodeExecution.id}]`,
+          );
+        } else {
+          // Fallback: execute synchronously (no Redis/BullMQ available)
+          // Transition queued -> running first
+          const started = await this.stateMachine.transition(
+            nodeExecution.id,
+            'queued' as NodeState,
+            'running' as NodeState,
+            this.prisma,
+          );
+          if (!started) {
+            this.logger.warn(
+              `Failed to transition ${nodeExecution.nodeKey} queued->running — skipping sync execution`,
+            );
+            continue;
+          }
+          // Execute node and let it drive completion/failure callbacks
+          await this.nodeExecutor.execute(nodeExecution, workflow);
+        }
       } catch (dispatchError) {
         this.logger.error(
           `Failed to dispatch node ${nodeExecution.nodeKey} to BullMQ: ${
@@ -468,8 +486,13 @@ export class WorkflowOrchestratorService {
         },
       });
 
-      // Check if the workflow is complete
-      await this.checkWorkflowCompletion(executionId);
+      // Defer completion check to break potential sync recursion:
+      // onNodeCompleted -> checkWorkflowCompletion -> enqueueRunnableNodes
+      // -> nodeExecutor.execute() -> onNodeCompleted -> …
+      // In a deep DAG this would overflow the stack.
+      await Promise.resolve().then(() =>
+        this.checkWorkflowCompletion(executionId),
+      );
     } catch (error) {
       this.logger.error(
         `Error handling node completion for ${nodeKey}: ${
@@ -619,17 +642,28 @@ export class WorkflowOrchestratorService {
       );
 
       // If all nodes are in terminal states, mark execution complete
+      // Use optimistic lock (WHERE status = 'running') to prevent double-completion
       if (terminalCount === nodeExecutions.length) {
         const status =
           failedCount > 0 ? 'failed' : ('completed' as string);
 
-        await this.prisma.workflowExecution.update({
-          where: { id: executionId },
+        const updated = await this.prisma.workflowExecution.updateMany({
+          where: {
+            id: executionId,
+            status: 'running', // Optimistic lock — only update if still running
+          },
           data: {
             status,
             completedAt: new Date(),
           },
         });
+
+        if (updated.count === 0) {
+          this.logger.warn(
+            `Optimistic lock failed: execution ${executionId} was already completed by another worker`,
+          );
+          return;
+        }
 
         this.logger.log(
           `Workflow execution ${executionId} ${status} (${terminalCount} nodes)`,

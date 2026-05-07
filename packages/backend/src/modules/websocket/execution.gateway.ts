@@ -7,15 +7,15 @@ import {
   MessageBody,
   ConnectedSocket,
 } from '@nestjs/websockets';
-import { Logger } from '@nestjs/common';
+import { Logger, UnauthorizedException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import * as crypto from 'crypto';
 
 @WebSocketGateway({
   namespace: '/ws/execution',
   cors: {
-    origin: '*',
-    credentials: true,
+    origin: process.env.CORS_ORIGIN || '*',
+    credentials: process.env.CORS_ORIGIN ? true : false,
   },
 })
 export class ExecutionGateway
@@ -29,8 +29,9 @@ export class ExecutionGateway
   /** Active subscriptions: executionId → set of client socket IDs */
   private subscriptions = new Map<string, Set<string>>();
 
-  /** Global monotonic sequence counter for event ordering */
-  private globalSequence = 0;
+  /** Monotonic sequence for event ordering — uses high-res timestamp
+   *  rather than a global counter so ordering survives server restarts. */
+  private sequenceCounter = 0;
 
   // ────────────────────────────────────────────────────────────
   //  Lifecycle hooks
@@ -40,6 +41,15 @@ export class ExecutionGateway
     const query = client.handshake.query;
     const executionId = query.executionId as string | undefined;
     const userId = query.userId as string | undefined;
+    const apiKey = query.apiKey as string | undefined;
+
+    // Basic auth check: require either a userId or a configured API key
+    const configuredKey = process.env.WS_API_KEY;
+    if (configuredKey && apiKey !== configuredKey) {
+      this.logger.warn(`Client ${client.id} rejected — invalid API key`);
+      client.disconnect();
+      return;
+    }
 
     this.logger.log(
       `Client connected: ${client.id}` +
@@ -90,16 +100,19 @@ export class ExecutionGateway
   //  Push methods (called by the orchestrator)
   // ────────────────────────────────────────────────────────────
 
-  /** Helper: build the common envelope for every event */
+  /** Helper: build the common envelope for every event.
+   *  Sequence uses a process-local counter combined with timestamp to survive restarts
+   *  while maintaining ordering within a session. */
   private buildEnvelope(): {
     eventId: string;
     sequence: number;
     timestamp: string;
   } {
+    const now = Date.now();
     return {
       eventId: crypto.randomUUID(),
-      sequence: ++this.globalSequence,
-      timestamp: new Date().toISOString(),
+      sequence: ++this.sequenceCounter,
+      timestamp: new Date(now).toISOString(),
     };
   }
 

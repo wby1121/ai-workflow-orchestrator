@@ -10,6 +10,10 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { PromptTemplateService } from './prompt-template.service';
+import {
+  CreatePromptTemplateDto,
+  UpdatePromptTemplateDto,
+} from './dto/create-prompt-template.dto';
 
 @Controller('prompt-templates')
 export class PromptController {
@@ -26,19 +30,12 @@ export class PromptController {
 
   @Post()
   async create(
-    @Body()
-    body: {
-      name: string;
-      template: string;
-      category?: string;
-      negativeTemplate?: string;
-      variables?: Array<{ name: string; type: string; label: string }>;
-      tags?: string[];
-      projectId?: string;
-      createdBy?: string;
-    },
+    @Body() dto: CreatePromptTemplateDto,
   ) {
-    const data = await this.promptTemplateService.create(body);
+    // Strip client-supplied createdBy — it is populated server-side
+    // from the authenticated user context (or omitted for unauthenticated use).
+    const { createdBy: _forged, ...safe } = dto;
+    const data = await this.promptTemplateService.create(safe);
     return { success: true, data };
   }
 
@@ -51,17 +48,9 @@ export class PromptController {
   @Put(':id')
   async update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body()
-    body: {
-      name?: string;
-      template?: string;
-      category?: string;
-      negativeTemplate?: string;
-      variables?: Array<{ name: string; type: string; label: string }>;
-      tags?: string[];
-    },
+    @Body() dto: UpdatePromptTemplateDto,
   ) {
-    const data = await this.promptTemplateService.update(id, body);
+    const data = await this.promptTemplateService.update(id, dto);
     return { success: true, data };
   }
 

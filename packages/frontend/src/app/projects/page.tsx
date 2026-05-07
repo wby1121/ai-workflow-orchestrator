@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import apiClient from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { Plus, FolderKanban, Sparkles } from "lucide-react";
@@ -16,6 +17,7 @@ interface Project {
 }
 
 export default function ProjectsPage() {
+  const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,11 +33,11 @@ export default function ProjectsPage() {
       const res = (await apiClient.get("/projects")) as { success: boolean; data: Project[] };
       setProjects(res.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load projects");
+      setError(err instanceof Error ? err.message : t("project.failedToLoad"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchProjects();
@@ -57,7 +59,7 @@ export default function ProjectsPage() {
       setNewDesc("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to create project",
+        err instanceof Error ? err.message : t("project.failedToCreate"),
       );
     } finally {
       setCreating(false);
@@ -66,7 +68,7 @@ export default function ProjectsPage() {
 
   const formatDate = (dateStr: string) => {
     try {
-      return new Date(dateStr).toLocaleDateString("en-US", {
+      return new Date(dateStr).toLocaleDateString(undefined, {
         year: "numeric",
         month: "short",
         day: "numeric",
@@ -85,7 +87,7 @@ export default function ProjectsPage() {
           className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
         >
           <Plus className="h-4 w-4" />
-          New Project
+          {t("project.newProject")}
         </button>
       </Topbar>
 
@@ -98,7 +100,7 @@ export default function ProjectsPage() {
           <div className="mx-auto max-w-2xl space-y-3">
             <input
               type="text"
-              placeholder="Project name"
+              placeholder={t("project.namePlaceholder")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               autoFocus
@@ -106,7 +108,7 @@ export default function ProjectsPage() {
               className="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 placeholder-neutral-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
             <textarea
-              placeholder="Description (optional)"
+              placeholder={t("project.descPlaceholder")}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               rows={2}
@@ -123,7 +125,7 @@ export default function ProjectsPage() {
                     : "bg-indigo-600 hover:bg-indigo-500",
                 )}
               >
-                {creating ? "Creating..." : "Create"}
+                {creating ? t("project.creating") : t("common.save")}
               </button>
               <button
                 type="button"
@@ -134,7 +136,7 @@ export default function ProjectsPage() {
                 }}
                 className="rounded-lg px-4 py-2 text-sm font-medium text-neutral-400 transition-colors hover:text-neutral-200"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             </div>
           </div>
@@ -150,7 +152,7 @@ export default function ProjectsPage() {
             onClick={fetchProjects}
             className="ml-2 underline hover:text-red-300"
           >
-            Retry
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -161,14 +163,14 @@ export default function ProjectsPage() {
           <div className="flex h-full items-center justify-center text-neutral-500">
             <div className="flex flex-col items-center gap-3">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-600 border-t-indigo-400" />
-              <span className="text-sm">Loading projects...</span>
+              <span className="text-sm">{t("common.loading")}</span>
             </div>
           </div>
         ) : projects.length === 0 ? (
           <div className="flex h-full items-center justify-center">
             <div className="flex flex-col items-center gap-3 text-neutral-500">
               <FolderKanban className="h-12 w-12 text-neutral-700" />
-              <p className="text-sm">No projects yet. Create your first project.</p>
+              <p className="text-sm">{t("project.noProjects")}</p>
             </div>
           </div>
         ) : (
@@ -193,7 +195,7 @@ export default function ProjectsPage() {
                   </p>
                 )}
                 <p className="mt-3 text-xs text-neutral-600">
-                  Created {formatDate(project.createdAt)}
+                  {formatDate(project.createdAt)}
                 </p>
               </Link>
             ))}

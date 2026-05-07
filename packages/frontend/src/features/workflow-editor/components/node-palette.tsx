@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FileText, Image, Video, Shield, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NODE_TYPE_META } from '../types/nodes';
@@ -35,6 +36,8 @@ const CATEGORY_COLORS: Record<string, string> = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function NodePalette() {
+  const { t } = useTranslation();
+
   const onDragStart = useCallback(
     (event: React.DragEvent<HTMLDivElement>, nodeType: string) => {
       event.dataTransfer.setData('application/reactflow', nodeType);
@@ -43,13 +46,22 @@ export function NodePalette() {
     [],
   );
 
+  const categoryLabel = (key: string): string => {
+    const map: Record<string, string> = {
+      Input: t('editor.palette.categories.input'),
+      Generate: t('editor.palette.categories.generate'),
+      Control: t('editor.palette.categories.control'),
+    };
+    return map[key] ?? key;
+  };
+
   return (
     <div className="flex h-full flex-col overflow-y-auto border-r border-neutral-800 bg-neutral-950">
       {/* Header */}
       <div className="border-b border-neutral-800 px-4 py-3">
-        <h2 className="text-sm font-semibold text-neutral-200">Nodes</h2>
+        <h2 className="text-sm font-semibold text-neutral-200">{t('editor.palette.title')}</h2>
         <p className="text-[10px] text-neutral-500">
-          Drag a node onto the canvas
+          {t('editor.palette.subtitle')}
         </p>
       </div>
 
@@ -59,7 +71,7 @@ export function NodePalette() {
           <div key={category}>
             {/* Category header */}
             <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-              {category}
+              {categoryLabel(category)}
             </h3>
 
             {/* Node cards */}
@@ -70,6 +82,12 @@ export function NodePalette() {
                 const borderColor = CATEGORY_COLORS[category] ?? 'border-l-neutral-500';
 
                 if (!meta) return null;
+
+                // Look up translated label/description from i18n
+                const labelKey = `node.types.${nodeType}`;
+                const descKey = `node.descriptions.${nodeType}`;
+                const label = t(labelKey, { defaultValue: meta.label });
+                const description = t(descKey, { defaultValue: meta.description });
 
                 return (
                   <div
@@ -91,10 +109,10 @@ export function NodePalette() {
                     {/* Label + description */}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium text-neutral-200">
-                        {meta.label}
+                        {label}
                       </p>
                       <p className="truncate text-[10px] text-neutral-500">
-                        {meta.description}
+                        {description}
                       </p>
                     </div>
                   </div>

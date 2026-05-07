@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { XCircle, Loader2, CheckCircle, AlertCircle, Clock, SkipForward } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useExecutionStore, useExecutionRunning, type NodeExecutionState } from '../store/execution-store';
@@ -47,6 +48,7 @@ function statusBarColor(status: string): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ExecutionOverlay() {
+  const { t } = useTranslation();
   const isRunning = useExecutionRunning();
   const overallProgress = useExecutionStore((s) => s.overallProgress);
   const nodeStates = useExecutionStore((s) => s.nodeStates);
@@ -74,7 +76,7 @@ export function ExecutionOverlay() {
         {/* Header */}
         <div className="border-b border-neutral-800 px-5 py-4">
           <h3 className="text-sm font-semibold text-neutral-100">
-            Workflow Running
+            {t("editor.execution.running")}
           </h3>
           <p className="text-xs text-neutral-500">
             {completedCount} of {nodeEntries.length} nodes completed
@@ -84,7 +86,7 @@ export function ExecutionOverlay() {
         {/* Overall progress bar */}
         <div className="px-5 pt-4">
           <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs text-neutral-400">Overall Progress</span>
+            <span className="text-xs text-neutral-400">{t("editor.execution.running")}</span>
             <span className="text-xs font-medium text-neutral-300">
               {overallProgress}%
             </span>
@@ -163,7 +165,7 @@ export function ExecutionOverlay() {
             className="flex items-center gap-1.5 rounded-lg border border-red-800/50 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-900/30"
           >
             <XCircle className="h-3.5 w-3.5" />
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </div>

@@ -1,7 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 @Injectable()
-export class EventDeduplicatorService {
+export class EventDeduplicatorService implements OnModuleDestroy {
   private readonly logger = new Logger(EventDeduplicatorService.name);
   private processed = new Map<string, number>(); // key → timestamp
 

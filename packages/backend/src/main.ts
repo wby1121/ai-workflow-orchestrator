@@ -8,11 +8,13 @@ async function bootstrap() {
   // Global prefix
   app.setGlobalPrefix('api', { exclude: ['health'] });
 
-  // CORS
+  // CORS — credentials are allowed ONLY when a specific origin is configured
+  const corsOrigin = process.env.CORS_ORIGIN || '*';
+  const allowsCredentials = corsOrigin !== '*' && corsOrigin !== 'true';
   app.enableCors({
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    credentials: true,
+    credentials: allowsCredentials,
   });
 
   // Global validation pipe

@@ -223,11 +223,10 @@ export class AiTaskProcessor extends WorkerHost {
         throw error;
       }
 
-      // BullMQ handles retries internally, so we only notify the orchestrator
-      // on the final failure (when all retries are exhausted). We ALWAYS pass
-      // retryable=false here because BullMQ has already exhausted its retries —
-      // the orchestrator must mark the workflow as failed, not attempt its own
-      // retry cycle.
+      // BullMQ handles its own retries (above, via throw). When we reach here,
+      // all BullMQ retries are exhausted. We still pass isRetryable=true if the
+      // error *would* be retryable, so the orchestrator can decide whether to
+      // fail the whole workflow or continue (e.g. skip the node).
       try {
         if (this.deduplicator.shouldProcess(nodeExecutionId, 'failed', job.attemptsMade + 1)) {
           await this.orchestrator.onNodeFailed(
@@ -235,7 +234,7 @@ export class AiTaskProcessor extends WorkerHost {
             nodeKey,
             nodeExecutionId,
             errorMessage,
-            false, // Always false — BullMQ owns retries
+            isRetryable, // Pass original retryability so orchestrator can decide
           );
         }
       } catch (callbackError) {
@@ -337,7 +336,7 @@ export class AiTaskProcessor extends WorkerHost {
         message.includes('econnrefused') ||
         message.includes('econnreset') ||
         message.includes('etimedout') ||
-        message.includes('5')
+        /\b5\d{2}\b/.test(message) // HTTP 5xx status codes (500-599)
       ) {
         return true;
       }

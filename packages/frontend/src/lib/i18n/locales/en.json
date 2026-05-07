@@ -1,0 +1,142 @@
+{
+  "app": {
+    "name": "CineFlow"
+  },
+  "nav": {
+    "projects": "Projects",
+    "workflows": "Workflows",
+    "assets": "Assets",
+    "settings": "Settings"
+  },
+  "project": {
+    "title": "Projects",
+    "create": "Create Project",
+    "delete": "Delete Project",
+    "newProject": "New Project",
+    "noProjects": "No projects yet",
+    "createFirst": "Create your first project",
+    "name": "Project Name",
+    "description": "Description",
+    "namePlaceholder": "Enter project name...",
+    "descPlaceholder": "Enter a description (optional)...",
+    "creating": "Creating...",
+    "loading": "Loading project...",
+    "notFound": "Project not found",
+    "failedToLoad": "Failed to load project",
+    "failedToCreate": "Failed to create project",
+    "confirmDelete": "Delete this project?"
+  },
+  "workflow": {
+    "title": "Workflows",
+    "newWorkflow": "New Workflow",
+    "delete": "Delete Workflow",
+    "noWorkflows": "No workflows yet",
+    "createFirst": "Create your first workflow",
+    "save": "Save",
+    "saving": "Saving...",
+    "run": "Run",
+    "running": "Running...",
+    "nodes": "nodes",
+    "edges": "edges",
+    "version": "v",
+    "loading": "Loading workflow...",
+    "failedToLoad": "Failed to load workflow",
+    "failedToSave": "Failed to save workflow",
+    "failedToStart": "Failed to start execution",
+    "confirmDelete": "Delete this workflow?",
+    "unsaved": "Unsaved changes",
+    "untitled": "Untitled Workflow",
+    "retry": "Retry"
+  },
+  "editor": {
+    "palette": {
+      "title": "Nodes",
+      "subtitle": "Drag a node onto the canvas",
+      "categories": {
+        "input": "Input",
+        "generate": "Generate",
+        "control": "Control"
+      }
+    },
+    "canvas": {
+      "emptyState": "Drag nodes from the left to get started"
+    },
+    "properties": {
+      "title": "Properties",
+      "selectNode": "Select a node to edit its properties",
+      "noEditor": "No properties editor available for this node type",
+      "close": "Close panel",
+      "prompt": "Prompt",
+      "negativePrompt": "Negative Prompt",
+      "model": "Model",
+      "steps": "Steps",
+      "seed": "Seed",
+      "randomize": "Random",
+      "guidanceScale": "Guidance Scale",
+      "width": "Width",
+      "height": "Height",
+      "temperature": "Temperature",
+      "maxTokens": "Max Tokens",
+      "fps": "FPS",
+      "motion": "Motion Strength",
+      "duration": "Duration (frames)",
+      "shots": "Shots",
+      "addShot": "Add Shot",
+      "noShots": "No shots defined yet",
+      "shotName": "Shot name",
+      "shotDesc": "Shot description",
+      "weight": "Weight",
+      "hintRandom": "-1 for random"
+    },
+    "quickPanel": {
+      "prompt": "Prompt",
+      "seed": "Seed",
+      "steps": "Steps",
+      "randomize": "Randomize",
+      "regenerate": "Regenerate",
+      "score": "Score",
+      "recentVersions": "Recent Versions",
+      "rollback": "Rollback"
+    },
+    "execution": {
+      "running": "Running...",
+      "completed": "Completed",
+      "failed": "Failed"
+    }
+  },
+  "node": {
+    "types": {
+      "script": "Script",
+      "image_gen": "Image Generation",
+      "video_gen": "Video Generation",
+      "character": "Character",
+      "scene": "Scene",
+      "storyboard": "Storyboard",
+      "consistency": "Consistency"
+    },
+    "descriptions": {
+      "script": "Generate a screenplay or scene breakdown",
+      "image_gen": "Generate an image from a prompt",
+      "video_gen": "Generate a video from a prompt",
+      "character": "Define character appearance and traits",
+      "scene": "Describe scene details",
+      "consistency": "Ensure character and style consistency"
+    }
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "success": "Success",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "back": "Back",
+    "retry": "Retry",
+    "close": "Close",
+    "save": "Save",
+    "search": "Search",
+    "noData": "No data",
+    "language": "Language"
+  }
+}

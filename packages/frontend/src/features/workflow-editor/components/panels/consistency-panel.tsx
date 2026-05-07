@@ -71,9 +71,7 @@ export function ConsistencyPanel({ params, onChange }: ConsistencyPanelProps) {
     <div className="space-y-4">
       <div className="mb-2">
         <h4 className="text-xs font-semibold text-neutral-300">Consistency</h4>
-        <p className="text-[10px] text-neutral-500">
-          Control cross-shot visual consistency
-        </p>
+        <p className="text-[10px] text-neutral-500">Control cross-shot visual consistency</p>
       </div>
 
       {/* Strategy Selector */}

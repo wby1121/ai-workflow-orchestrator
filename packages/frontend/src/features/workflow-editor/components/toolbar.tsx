@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Save,
   Play,
@@ -23,6 +24,7 @@ interface ToolbarProps {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
+  const { t } = useTranslation();
   const workflowName = useWorkflowStore((s) => s.workflowName);
   const workflowId = useWorkflowStore((s) => s.workflowId);
   const saveWorkflow = useWorkflowStore((s) => s.saveWorkflow);
@@ -57,12 +59,12 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
       await saveWorkflow();
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : 'Failed to save workflow';
+        err instanceof Error ? err.message : t('workflow.failedToSave');
       setError(message);
     } finally {
       setIsSaving(false);
     }
-  }, [saveWorkflow]);
+  }, [saveWorkflow, t]);
 
   const handleRun = useCallback(async () => {
     if (!workflowId) return;
@@ -72,7 +74,7 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
       await startExecution(workflowId);
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : 'Failed to start execution';
+        err instanceof Error ? err.message : t('workflow.failedToStart');
       setError(message);
     } finally {
       setIsRunningState(false);
@@ -120,13 +122,13 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
             }}
             className="rounded px-2 py-1 text-sm font-semibold text-neutral-100 transition-colors hover:bg-neutral-800"
           >
-            {workflowName || 'Untitled Workflow'}
+            {workflowName || t("workflow.untitled")}
           </button>
         )}
 
         {/* Dirty indicator */}
         {isDirty && (
-          <span className="h-2 w-2 rounded-full bg-yellow-400" title="Unsaved changes" />
+          <span className="h-2 w-2 rounded-full bg-yellow-400" title={t("workflow.unsaved")} />
         )}
       </div>
 
@@ -141,7 +143,7 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
 
         {/* Version selector */}
         <div className="flex items-center gap-1 rounded-lg border border-neutral-700 px-2.5 py-1.5 text-xs text-neutral-400">
-          <span>v1</span>
+          <span>{t("workflow.version")}1</span>
           <ChevronDown className="h-3 w-3" />
         </div>
 
@@ -162,7 +164,7 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
           ) : (
             <Save className="h-4 w-4" />
           )}
-          Save
+          {isSaving ? t("workflow.saving") : t("workflow.save")}
         </button>
 
         {/* Run button */}
@@ -181,7 +183,7 @@ export function Toolbar({ onBack, onNameSaved }: ToolbarProps) {
           ) : (
             <Play className="h-4 w-4" />
           )}
-          {" "}Run
+          {" "}{isRunning || isRunningState ? t("workflow.running") : t("workflow.run")}
         </button>
       </div>
     </header>

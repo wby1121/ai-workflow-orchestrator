@@ -10,22 +10,30 @@ export class AssetService {
     workflowId?: string;
     type?: string;
   }) {
-    const where: Record<string, unknown> = {};
+    // Build a list of AND conditions explicitly to avoid the OR semantics pitfall:
+    // mixing AND fields (projectId, assetType) with an OR array at the where
+    // top level can produce unintended query shapes.
+    const conditions: Record<string, unknown>[] = [];
 
     if (filters?.projectId) {
-      where.projectId = filters.projectId;
+      conditions.push({ projectId: filters.projectId });
     }
 
     if (filters?.type) {
-      where.assetType = filters.type;
+      conditions.push({ assetType: filters.type });
     }
 
-    // When workflowId is provided, we find assets associated with nodes
-    // that belong to that workflow, or assets linked via other relations
     if (filters?.workflowId) {
-      where.OR = [
-        { sourceNodeId: { in: await this.getNodeIdsForWorkflow(filters.workflowId) } },
-      ];
+      conditions.push({
+        sourceNodeId: { in: await this.getNodeIdsForWorkflow(filters.workflowId) },
+      });
+    }
+
+    const where: Record<string, unknown> = {};
+    if (conditions.length === 1) {
+      Object.assign(where, conditions[0]);
+    } else if (conditions.length > 1) {
+      where.AND = conditions;
     }
 
     return this.prisma.asset.findMany({

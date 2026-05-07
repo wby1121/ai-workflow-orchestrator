@@ -2,10 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 
-// Default UUIDs for MVP single-user mode (matching seed.ts)
-const DEFAULT_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000001'; // Placeholder — seed creates a real UUID
-const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';           // Placeholder — seed creates a real UUID
-
 @Injectable()
 export class ProjectService {
   constructor(private readonly prisma: PrismaService) {}
@@ -99,8 +95,24 @@ export class ProjectService {
     });
     if (firstOrg) return firstOrg.id;
 
-    // Last resort: return the placeholder (will fail on FK constraint, but that's expected without seeded data)
-    return DEFAULT_ORGANIZATION_ID;
+    // Auto-create a default organization for MVP mode (no seed required).
+    const created = await this.prisma.organization.create({
+      data: {
+        name: 'Default Organization',
+        slug: 'cineflow-seed-org',
+        plan: 'pro',
+        settings: {
+          maxProjects: 50,
+          maxMembers: 10,
+          featureFlags: {
+            advancedConsistency: true,
+            batchGeneration: true,
+            apiAccess: true,
+          },
+        },
+      },
+    });
+    return created.id;
   }
 
   private async resolveDefaultUserId(): Promise<string> {
@@ -116,8 +128,14 @@ export class ProjectService {
     });
     if (firstUser) return firstUser.id;
 
-    // Last resort: return the placeholder
-    return DEFAULT_USER_ID;
+    // Auto-create a default user for MVP mode (no seed required).
+    const created = await this.prisma.user.create({
+      data: {
+        email: 'seed@cineflow.dev',
+        name: 'Default User',
+      },
+    });
+    return created.id;
   }
 
   async update(id: string, data: { name?: string; description?: string; status?: string }) {

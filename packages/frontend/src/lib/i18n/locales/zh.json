@@ -1,0 +1,142 @@
+{
+  "app": {
+    "name": "CineFlow"
+  },
+  "nav": {
+    "projects": "项目",
+    "workflows": "工作流",
+    "assets": "资产",
+    "settings": "设置"
+  },
+  "project": {
+    "title": "项目",
+    "create": "创建项目",
+    "delete": "删除项目",
+    "newProject": "新建项目",
+    "noProjects": "暂无项目",
+    "createFirst": "创建第一个项目",
+    "name": "项目名称",
+    "description": "项目描述",
+    "namePlaceholder": "输入项目名称...",
+    "descPlaceholder": "输入项目描述（可选）...",
+    "creating": "创建中...",
+    "loading": "加载项目...",
+    "notFound": "项目未找到",
+    "failedToLoad": "加载项目失败",
+    "failedToCreate": "创建项目失败",
+    "confirmDelete": "确定删除此项目？"
+  },
+  "workflow": {
+    "title": "工作流",
+    "newWorkflow": "新建工作流",
+    "delete": "删除工作流",
+    "noWorkflows": "暂无工作流",
+    "createFirst": "创建第一个工作流",
+    "save": "保存",
+    "saving": "保存中...",
+    "run": "运行",
+    "running": "运行中...",
+    "nodes": "节点",
+    "edges": "连线",
+    "version": "版本",
+    "loading": "加载工作流...",
+    "failedToLoad": "加载工作流失败",
+    "failedToSave": "保存工作流失败",
+    "failedToStart": "启动执行失败",
+    "confirmDelete": "确定删除此工作流？",
+    "unsaved": "有未保存的更改",
+    "untitled": "未命名工作流",
+    "retry": "重试"
+  },
+  "editor": {
+    "palette": {
+      "title": "节点",
+      "subtitle": "拖拽节点到画布",
+      "categories": {
+        "input": "输入",
+        "generate": "生成",
+        "control": "控制"
+      }
+    },
+    "canvas": {
+      "emptyState": "从左侧拖拽节点开始构建"
+    },
+    "properties": {
+      "title": "属性",
+      "selectNode": "选择一个节点以编辑属性",
+      "noEditor": "该节点类型无可用的属性编辑器",
+      "close": "关闭面板",
+      "prompt": "提示词",
+      "negativePrompt": "反向提示词",
+      "model": "模型",
+      "steps": "步数",
+      "seed": "随机种子",
+      "randomize": "随机",
+      "guidanceScale": "引导比例",
+      "width": "宽度",
+      "height": "高度",
+      "temperature": "温度",
+      "maxTokens": "最大Token数",
+      "fps": "帧率",
+      "motion": "运动强度",
+      "duration": "时长（帧）",
+      "shots": "镜头",
+      "addShot": "添加镜头",
+      "noShots": "尚未定义镜头",
+      "shotName": "镜头名称",
+      "shotDesc": "镜头描述",
+      "weight": "权重",
+      "hintRandom": "-1为随机"
+    },
+    "quickPanel": {
+      "prompt": "提示词",
+      "seed": "种子",
+      "steps": "步数",
+      "randomize": "随机",
+      "regenerate": "重新生成",
+      "score": "评分",
+      "recentVersions": "最近版本",
+      "rollback": "回滚"
+    },
+    "execution": {
+      "running": "执行中...",
+      "completed": "执行完成",
+      "failed": "执行失败"
+    }
+  },
+  "node": {
+    "types": {
+      "script": "脚本",
+      "image_gen": "图片生成",
+      "video_gen": "视频生成",
+      "character": "角色",
+      "scene": "场景",
+      "storyboard": "分镜",
+      "consistency": "一致性"
+    },
+    "descriptions": {
+      "script": "生成剧本或分场大纲",
+      "image_gen": "根据提示词生成图片",
+      "video_gen": "根据提示词生成视频",
+      "character": "定义角色外观和特征",
+      "scene": "描述场景细节",
+      "consistency": "确保角色和风格一致"
+    }
+  },
+  "common": {
+    "loading": "加载中...",
+    "error": "出错了",
+    "success": "成功",
+    "cancel": "取消",
+    "confirm": "确认",
+    "delete": "删除",
+    "edit": "编辑",
+    "back": "返回",
+    "retry": "重试",
+    "close": "关闭",
+    "save": "保存",
+    "search": "搜索",
+    "noData": "暂无数据",
+    "language": "语言"
+  }
+}

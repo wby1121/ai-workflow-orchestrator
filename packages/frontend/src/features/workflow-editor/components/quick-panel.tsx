@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useWorkflowStore } from "../store/workflow-store";
 import { useUIStore } from "../store/ui-store";
 import { useExecutionStore } from "../store/execution-store";
@@ -26,6 +27,7 @@ interface PromptVersion {
  * properties panel.
  */
 export function QuickPanel() {
+  const { t } = useTranslation();
   const isOpen = useUIStore((s) => s.isQuickPanelOpen);
   const focusedNodeId = useUIStore((s) => s.focusedNodeId);
   const closeQuickPanel = useUIStore((s) => s.closeQuickPanel);
@@ -127,7 +129,7 @@ export function QuickPanel() {
           type="button"
           onClick={handleClose}
           className="ml-2 rounded-lg p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
-          aria-label="Close quick panel"
+          aria-label={t("common.close")}
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -145,7 +147,7 @@ export function QuickPanel() {
             </svg>
             <div>
               <span className="text-xs font-medium text-emerald-300">
-                Score: {currentScore.toFixed(2)}
+                {t("editor.quickPanel.score")}: {currentScore.toFixed(2)}
               </span>
               <span className="ml-2 text-[10px] text-emerald-500">/ 1.0</span>
             </div>
@@ -154,20 +156,20 @@ export function QuickPanel() {
 
         {/* Prompt */}
         <div className="space-y-1">
-          <label className="text-[10px] font-medium text-neutral-400">Prompt</label>
+          <label className="text-[10px] font-medium text-neutral-400">{t("editor.quickPanel.prompt")}</label>
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={3}
             className="w-full resize-none rounded-lg border border-neutral-700 bg-neutral-800 p-2.5 text-xs leading-relaxed text-neutral-200 outline-none transition-colors placeholder:text-neutral-600 focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20"
-            placeholder="Enter prompt..."
+            placeholder={t("editor.quickPanel.prompt")}
           />
         </div>
 
         {/* Seed + Steps row */}
         <div className="flex gap-2">
           <div className="flex-1 space-y-1">
-            <label className="text-[10px] font-medium text-neutral-400">Seed</label>
+            <label className="text-[10px] font-medium text-neutral-400">{t("editor.quickPanel.seed")}</label>
             <div className="flex gap-1">
               <input
                 type="number"
@@ -182,8 +184,8 @@ export function QuickPanel() {
                 type="button"
                 onClick={randomizeSeed}
                 className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1.5 text-neutral-400 transition-colors hover:bg-neutral-700 hover:text-neutral-200"
-                aria-label="Randomize seed"
-                title="Randomize seed"
+                aria-label={t("editor.quickPanel.randomize")}
+                title={t("editor.quickPanel.randomize")}
               >
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -193,7 +195,7 @@ export function QuickPanel() {
           </div>
 
           <div className="w-20 space-y-1">
-            <label className="text-[10px] font-medium text-neutral-400">Steps</label>
+            <label className="text-[10px] font-medium text-neutral-400">{t("editor.quickPanel.steps")}</label>
             <input
               type="number"
               min={1}
@@ -214,7 +216,7 @@ export function QuickPanel() {
           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          Regenerate
+          {t("editor.quickPanel.regenerate")}
         </button>
       </div>
 
@@ -223,7 +225,7 @@ export function QuickPanel() {
         <div className="border-t border-neutral-800">
           <div className="px-4 py-2">
             <span className="text-[10px] font-medium text-neutral-400">
-              Recent Versions
+              {t("editor.quickPanel.recentVersions")}
             </span>
           </div>
           <div className="max-h-40 space-y-1 overflow-y-auto px-4 pb-3">
@@ -257,9 +259,9 @@ export function QuickPanel() {
                   type="button"
                   onClick={() => handleRollback(version)}
                   className="shrink-0 rounded px-1.5 py-1 text-[9px] font-medium text-indigo-400 opacity-0 transition-opacity hover:bg-indigo-500/10 group-hover:opacity-100"
-                  title="Rollback to this version"
+                  title={t("editor.quickPanel.rollback")}
                 >
-                  Rollback
+                  {t("editor.quickPanel.rollback")}
                 </button>
               </div>
             ))}
